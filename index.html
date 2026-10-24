@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&family=EB+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Crimson+Text:ital,wght@0,400;0,700;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=MedievalSharp&family=Uncial+Antiqua&family=Metamorphous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261025">
+<link rel="stylesheet" href="style.css?v=20261028">
 </head>
 <body>
 
@@ -102,11 +102,23 @@
       <button id="addLore" class="btn">+ Novo tópico</button>
     </aside>
     <div class="content">
+      <nav id="loreCrumb" class="crumb" hidden></nav>
       <div class="content-head">
         <input id="loreTitle" class="title-input" placeholder="Título do tópico" spellcheck="false">
+        <button id="addLoreSub" class="btn">+ Subtópico</button>
         <button id="loreImages" class="btn">Imagens</button>
         <button id="delLore" class="btn danger">Excluir</button>
       </div>
+      <div id="loreMoveRow" class="move-row">
+        <label for="loreParent">Dentro de</label>
+        <select id="loreParent"></select>
+        <label for="loreView">Exibir como</label>
+        <select id="loreView">
+          <option value="page">Página (texto e imagens)</option>
+          <option value="cards">Fichas (vários itens com imagem e texto)</option>
+        </select>
+      </div>
+      <div id="loreKids" class="kids" hidden></div>
       <div id="loreShow" class="showcase"></div>
       <div id="loreEditor"></div>
       <div class="status">
@@ -319,7 +331,7 @@
 <button id="updateBar" class="update-bar" type="button" hidden>✨ O livro foi atualizado. Toque para ver as novidades</button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=20261025"></script>
-<script src="cloud.js?v=20261025"></script>
+<script src="script.js?v=20261028"></script>
+<script src="cloud.js?v=20261028"></script>
 </body>
 </html>

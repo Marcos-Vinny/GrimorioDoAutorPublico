@@ -255,7 +255,7 @@ function defaults() {
     locations: [{ id: uid(), name: 'Primeira Categoria', creatures: [] }],
     map: { html: '<p><br></p>', images: [], cover: null },
     places: [{ id: uid(), title: 'Primeiro Local', html: '<p><br></p>', images: [], cover: null }],
-    lore: [{ id: uid(), title: 'Primeiro Tópico', html: '<p><br></p>', images: [], cover: null }],
+    lore: [{ id: uid(), title: 'Primeiro Tópico', html: '<p><br></p>', images: [], cover: null, parent: null, open: false, view: 'page', entries: [] }],
     suggestions: [],
     cur: { chapter: null, location: null, lore: null, place: null },
     format: Object.assign({}, DEF_FORMAT),
@@ -281,6 +281,28 @@ function normalize(saved) {
     if (t.html == null) t.html = textToHtml(t.text);
     delete t.text;
     migrateImages(t, '16/9');
+  });
+  const loreById = {};
+  st.lore.forEach((t) => (loreById[t.id] = t));
+  st.lore.forEach((t) => {
+    if (!t.parent || !loreById[t.parent] || t.parent === t.id) t.parent = null;
+    if (t.open === undefined) t.open = false;
+    if (t.view !== 'cards') t.view = 'page';
+    if (!Array.isArray(t.entries)) t.entries = [];
+    t.entries.forEach((e) => {
+      e.images = e.images || [];
+      if (e.cover === undefined) e.cover = null;
+      if (e.html == null) e.html = '<p><br></p>';
+    });
+  });
+  st.lore.forEach((t) => {
+    let p = t;
+    let n = 0;
+    while (p && p.parent && n < 100) {
+      p = loreById[p.parent];
+      n++;
+    }
+    if (n >= 100) t.parent = null;
   });
   st.locations.forEach((l) => {
     if (l.name === 'Primeiro Local') l.name = 'Primeira Categoria';
@@ -1713,6 +1735,35 @@ function currentPlace() {
   return state.places.find((t) => t.id === state.cur.place) || state.places[0];
 }
 
+function newLore(parent) {
+  return { id: uid(), title: parent ? 'Novo Subtópico' : 'Novo Tópico', html: '<p><br></p>', images: [], cover: null, parent: parent || null, open: false, view: 'page', entries: [] };
+}
+
+function loreKids(pid) {
+  return state.lore.filter((t) => (t.parent || null) === (pid || null));
+}
+
+function loreBelow(id) {
+  const out = [];
+  loreKids(id).forEach((k) => {
+    out.push(k);
+    loreBelow(k.id).forEach((x) => out.push(x));
+  });
+  return out;
+}
+
+function lorePath(id) {
+  const out = [];
+  let t = state.lore.find((x) => x.id === id);
+  let n = 0;
+  while (t && n++ < 100) {
+    out.unshift(t);
+    const pid = t.parent;
+    t = pid ? state.lore.find((x) => x.id === pid) : null;
+  }
+  return out;
+}
+
 function currentLore() {
   return state.lore.find((t) => t.id === state.cur.lore) || state.lore[0];
 }
@@ -1933,6 +1984,23 @@ function start() {
   const creatureForm = $('#creatureForm');
   const cName = $('#cName');
   let viewing = null;
+  let cctx = null;
+  const bestiaryCtx = {
+    list: () => currentLocation().creatures,
+    set: (a) => (currentLocation().creatures = a),
+    render: () => renderBestiary(),
+    noun: 'a criatura',
+    title: ['Nova criatura', 'Editar criatura'],
+    ph: 'Aparência, habitat, comportamento, fraquezas...'
+  };
+  const loreCtx = {
+    list: () => currentLore().entries,
+    set: (a) => (currentLore().entries = a),
+    render: () => renderLore(),
+    noun: 'a ficha',
+    title: ['Nova ficha', 'Editar ficha'],
+    ph: 'Aparência, personalidade, história, relações...'
+  };
   let editing = null;
   let work = null;
   let added = [];
@@ -1969,11 +2037,11 @@ function start() {
       const h = document.createElement('h4');
       h.textContent = cr.name;
       card.append(fr, h);
-      card.addEventListener('click', () => openCreatureView(cr));
+      card.addEventListener('click', () => openCreatureView(cr, bestiaryCtx));
       card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          openCreatureView(cr);
+          openCreatureView(cr, bestiaryCtx);
         }
       });
       creatureGrid.appendChild(card);
@@ -2007,7 +2075,8 @@ function start() {
     renderBestiary();
   });
 
-  function openCreatureView(cr) {
+  function openCreatureView(cr, ctx) {
+    if (ctx) cctx = ctx;
     viewing = cr;
     $('#cvName').textContent = cr.name;
     renderShowcase($('#cvShow'), cr, {});
@@ -2024,13 +2093,12 @@ function start() {
   });
   $('#cvDel').addEventListener('click', () => {
     const cr = viewing;
-    if (!confirm('Excluir a criatura "' + cr.name + '"?')) return;
-    const l = currentLocation();
+    if (!confirm('Excluir ' + cctx.noun + ' "' + cr.name + '"?')) return;
     dropAll(cr);
-    l.creatures = l.creatures.filter((x) => x.id !== cr.id);
+    cctx.set(cctx.list().filter((x) => x.id !== cr.id));
     save();
     creatureView.close();
-    renderBestiary();
+    cctx.render();
   });
 
   cEditor = mountEditor($('#cDescEditor'), { placeholder: 'Aparência, habitat, comportamento, fraquezas...' });
@@ -2045,7 +2113,8 @@ function start() {
       images: cr ? cr.images.slice() : [],
       cover: cr && cr.cover ? Object.assign({}, cr.cover) : null
     };
-    $('#creatureDialogTitle').textContent = cr ? 'Editar criatura' : 'Nova criatura';
+    $('#creatureDialogTitle').textContent = cr ? cctx.title[1] : cctx.title[0];
+    cEditor.el.dataset.ph = cctx.ph;
     cName.value = cr ? cr.name : '';
     cEditor.setHTML(cr ? cr.html : '');
     mountGallery($('#cGallery'), work, {
@@ -2061,7 +2130,10 @@ function start() {
     cName.focus();
   }
 
-  $('#addCreature').addEventListener('click', () => openCreatureDialog(null));
+  $('#addCreature').addEventListener('click', () => {
+    cctx = bestiaryCtx;
+    openCreatureDialog(null);
+  });
   $('#cCancel').addEventListener('click', () => creatureDialog.close());
 
   creatureDialog.addEventListener('close', () => {
@@ -2078,12 +2150,12 @@ function start() {
     if (isEdit) Object.assign(editing, data);
     else {
       editing = Object.assign({ id: uid() }, data);
-      currentLocation().creatures.push(editing);
+      cctx.list().push(editing);
     }
     committed = true;
     save();
     creatureDialog.close();
-    renderBestiary();
+    cctx.render();
   });
 
   const galDialog = $('#galDialog');
@@ -2196,19 +2268,194 @@ function start() {
     }
   });
 
-  function renderLoreList() {
-    renderSideList(loreList, state.lore, state.cur.lore, (t) => t.title || 'Sem título', (id) => {
-      state.cur.lore = id;
-      save();
-      renderLore();
+  const loreCrumb = $('#loreCrumb');
+  const loreKidsBox = $('#loreKids');
+  const loreParent = $('#loreParent');
+  const loreView = $('#loreView');
+
+  function selectLore(id) {
+    lorePath(id).slice(0, -1).forEach((a) => (a.open = true));
+    state.cur.lore = id;
+    save();
+    renderLore();
+  }
+
+  function renderLoreTree() {
+    loreList.innerHTML = '';
+    (function walk(pid, depth) {
+      loreKids(pid).forEach((t) => {
+        const kids = loreKids(t.id);
+        const li = document.createElement('li');
+        const row = document.createElement('div');
+        row.className = 'tree-row';
+        row.style.marginLeft = depth * 14 + 'px';
+        const tog = document.createElement('button');
+        tog.type = 'button';
+        tog.className = 'tree-tog';
+        tog.textContent = kids.length ? (t.open ? '▾' : '▸') : '·';
+        tog.disabled = !kids.length;
+        tog.title = t.open ? 'Recolher' : 'Expandir';
+        tog.addEventListener('click', () => {
+          t.open = !t.open;
+          save();
+          renderLoreTree();
+        });
+        const name = document.createElement('button');
+        name.type = 'button';
+        name.className = 'tree-name';
+        if (t.id === state.cur.lore) name.classList.add('active');
+        name.textContent = t.title || 'Sem título';
+        if (kids.length) {
+          const n = document.createElement('span');
+          n.className = 'tree-count';
+          n.textContent = kids.length;
+          name.appendChild(n);
+        }
+        name.addEventListener('click', () => selectLore(t.id));
+        row.appendChild(tog);
+        row.appendChild(name);
+        li.appendChild(row);
+        loreList.appendChild(li);
+        if (kids.length && t.open) walk(t.id, depth + 1);
+      });
+    })(null, 0);
+  }
+
+  function renderLoreCrumb(t) {
+    const path = lorePath(t.id);
+    loreCrumb.innerHTML = '';
+    loreCrumb.hidden = path.length < 2;
+    path.forEach((p, i) => {
+      if (i) {
+        const sep = document.createElement('i');
+        sep.textContent = '›';
+        loreCrumb.appendChild(sep);
+      }
+      if (i === path.length - 1) {
+        const cur = document.createElement('span');
+        cur.className = 'cur';
+        cur.textContent = p.title || 'Sem título';
+        loreCrumb.appendChild(cur);
+      } else {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = p.title || 'Sem título';
+        b.addEventListener('click', () => selectLore(p.id));
+        loreCrumb.appendChild(b);
+      }
     });
   }
 
+  function addLoreSub() {
+    const p = currentLore();
+    const t = newLore(p.id);
+    p.open = true;
+    state.lore.push(t);
+    state.cur.lore = t.id;
+    save();
+    renderLore();
+    loreTitle.focus();
+    loreTitle.select();
+  }
+
+  function renderLoreKids(t) {
+    const kids = loreKids(t.id);
+    const cards = t.view === 'cards';
+    loreKidsBox.innerHTML = '';
+    loreKidsBox.hidden = !kids.length && !cards;
+    if (loreKidsBox.hidden) return;
+    if (kids.length) {
+      const h = document.createElement('h3');
+      h.textContent = 'Subtópicos (' + kids.length + ')';
+      loreKidsBox.appendChild(h);
+      const row = document.createElement('div');
+      row.className = 'kids-grid';
+      kids.forEach((k) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'kid';
+        b.textContent = k.title || 'Sem título';
+        const n = loreKids(k.id).length;
+        if (n) {
+          const sm = document.createElement('small');
+          sm.textContent = n + (n === 1 ? ' subtópico' : ' subtópicos');
+          b.appendChild(sm);
+        }
+        b.addEventListener('click', () => selectLore(k.id));
+        row.appendChild(b);
+      });
+      loreKidsBox.appendChild(row);
+    }
+    if (!cards) return;
+    const h2 = document.createElement('h3');
+    h2.className = 'kids-sep';
+    h2.textContent = 'Fichas (' + t.entries.length + ')';
+    loreKidsBox.appendChild(h2);
+    const grid = document.createElement('div');
+    grid.className = 'grid lore-cards';
+    t.entries.forEach((en) => {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      const fr = document.createElement('div');
+      paintFrame(fr, en.cover && en.cover.id, en.cover, { ratio: '4/3', empty: '📜' });
+      const h4 = document.createElement('h4');
+      h4.textContent = en.name || 'Sem nome';
+      card.append(fr, h4);
+      card.addEventListener('click', () => openCreatureView(en, loreCtx));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCreatureView(en, loreCtx);
+        }
+      });
+      grid.appendChild(card);
+    });
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'card-add';
+    add.textContent = '＋ Adicionar ficha';
+    add.addEventListener('click', () => {
+      cctx = loreCtx;
+      openCreatureDialog(null);
+    });
+    grid.appendChild(add);
+    loreKidsBox.appendChild(grid);
+    if (!t.entries.length) {
+      const e = document.createElement('p');
+      e.className = 'empty';
+      e.textContent = 'Nenhuma ficha aqui ainda.';
+      loreKidsBox.appendChild(e);
+    }
+  }
+
+  function fillLoreParent(t) {
+    const blocked = new Set([t.id].concat(loreBelow(t.id).map((x) => x.id)));
+    loreParent.innerHTML = '';
+    const root = document.createElement('option');
+    root.value = '';
+    root.textContent = 'Nenhum (tópico principal)';
+    loreParent.appendChild(root);
+    state.lore.forEach((x) => {
+      if (blocked.has(x.id)) return;
+      const o = document.createElement('option');
+      o.value = x.id;
+      o.textContent = lorePath(x.id).map((p) => p.title || 'Sem título').join(' › ');
+      loreParent.appendChild(o);
+    });
+    loreParent.value = t.parent || '';
+  }
+
   function renderLore() {
-    if (!state.lore.length) state.lore.push({ id: uid(), title: 'Primeiro Tópico', html: '<p><br></p>', images: [], cover: null });
+    if (!state.lore.length) state.lore.push(newLore(null));
     const t = currentLore();
     state.cur.lore = t.id;
-    renderLoreList();
+    renderLoreTree();
+    renderLoreCrumb(t);
+    renderLoreKids(t);
+    fillLoreParent(t);
+    loreView.value = t.view || 'page';
     loreTitle.value = t.title;
     loEditor.setHTML(t.html);
     loreWords.textContent = plural(countWords(loEditor.el.innerText || ''));
@@ -2216,15 +2463,36 @@ function start() {
   }
 
   loreTitle.addEventListener('input', () => {
-    currentLore().title = loreTitle.value;
-    renderLoreList();
+    const t = currentLore();
+    t.title = loreTitle.value;
+    renderLoreTree();
+    renderLoreCrumb(t);
+    fillLoreParent(t);
     saveLore();
+  });
+
+  loreParent.addEventListener('change', () => {
+    const t = currentLore();
+    t.parent = loreParent.value || null;
+    if (t.parent) {
+      const p = state.lore.find((x) => x.id === t.parent);
+      if (p) p.open = true;
+    }
+    lorePath(t.id).slice(0, -1).forEach((a) => (a.open = true));
+    save();
+    renderLore();
+  });
+
+  loreView.addEventListener('change', () => {
+    currentLore().view = loreView.value === 'cards' ? 'cards' : 'page';
+    save();
+    renderLore();
   });
 
   $('#loreImages').addEventListener('click', () => openGallery(currentLore(), 'Imagens do tópico', '16/9', renderLore));
 
   $('#addLore').addEventListener('click', () => {
-    const t = { id: uid(), title: 'Novo Tópico', html: '<p><br></p>', images: [], cover: null };
+    const t = newLore(null);
     state.lore.push(t);
     state.cur.lore = t.id;
     save();
@@ -2233,12 +2501,20 @@ function start() {
     loreTitle.select();
   });
 
+  $('#addLoreSub').addEventListener('click', addLoreSub);
+
   $('#delLore').addEventListener('click', () => {
     const t = currentLore();
-    if (!confirm('Excluir o tópico "' + (t.title || 'Sem título') + '"? Isso não pode ser desfeito.')) return;
-    dropAll(t);
-    state.lore = state.lore.filter((x) => x.id !== t.id);
-    state.cur.lore = null;
+    const below = loreBelow(t.id);
+    const extra = below.length ? ' e ' + below.length + (below.length === 1 ? ' subtópico dentro dele' : ' subtópicos dentro dele') : '';
+    if (!confirm('Excluir o tópico "' + (t.title || 'Sem título') + '"' + extra + '? Isso não pode ser desfeito.')) return;
+    const gone = new Set([t.id].concat(below.map((x) => x.id)));
+    [t].concat(below).forEach((x) => {
+      dropAll(x);
+      (x.entries || []).forEach(dropAll);
+    });
+    state.lore = state.lore.filter((x) => !gone.has(x.id));
+    state.cur.lore = t.parent || null;
     save();
     renderLore();
   });
