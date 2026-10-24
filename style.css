@@ -482,6 +482,12 @@ main {
 .rich.empty::before {
   content: attr(data-ph);
   position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: inherit;
+  text-align: left;
+  text-indent: 0;
   color: #8a7440;
   font-style: italic;
   pointer-events: none;
@@ -679,7 +685,7 @@ main {
 }
 
 .showcase {
-  max-width: 720px;
+  max-width: 340px;
   margin: 0 0 16px;
 }
 
@@ -688,7 +694,7 @@ main {
 }
 
 #mapShow {
-  max-width: 900px;
+  max-width: 420px;
 }
 
 .show-cover {
@@ -704,7 +710,7 @@ main {
 }
 
 .show-thumbs img {
-  height: 64px;
+  height: 48px;
   width: auto;
   flex-shrink: 0;
   border: 2px solid #7a5a24;
@@ -724,7 +730,7 @@ main {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 18px;
   align-items: start;
 }
@@ -1019,6 +1025,9 @@ body.readonly #mapImages,
 body.readonly #loreImages,
 body.readonly #addLore,
 body.readonly #delLore,
+body.readonly #addPlace,
+body.readonly #delPlace,
+body.readonly #placeImages,
 body.readonly #cvDel,
 body.readonly #cvEdit,
 body.readonly .tb {
@@ -1064,4 +1073,18 @@ body.readonly .rich {
   font: 13px/1.35 sans-serif;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+#view-mapa.active {
+  flex-direction: column;
+}
+.places {
+  display: flex;
+  gap: 22px;
+  align-items: stretch;
+}
+@media (max-width: 800px) {
+  .places {
+    flex-direction: column;
+  }
 }

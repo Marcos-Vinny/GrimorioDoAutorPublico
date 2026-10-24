@@ -254,9 +254,10 @@ function defaults() {
     chapters: [{ id: uid(), title: 'Capítulo 1', html: '<p><br></p>' }],
     locations: [{ id: uid(), name: 'Primeira Categoria', creatures: [] }],
     map: { html: '<p><br></p>', images: [], cover: null },
+    places: [{ id: uid(), title: 'Primeiro Local', html: '<p><br></p>', images: [], cover: null }],
     lore: [{ id: uid(), title: 'Primeiro Tópico', html: '<p><br></p>', images: [], cover: null }],
     suggestions: [],
-    cur: { chapter: null, location: null, lore: null },
+    cur: { chapter: null, location: null, lore: null, place: null },
     format: Object.assign({}, DEF_FORMAT),
     auto: Object.assign({}, DEF_AUTO)
   };
@@ -266,7 +267,12 @@ function normalize(saved) {
   const st = Object.assign(defaults(), saved || {});
   st.format = Object.assign({}, DEF_FORMAT, (saved && saved.format) || {});
   st.auto = Object.assign({}, DEF_AUTO, (saved && saved.auto) || {});
-  st.cur = Object.assign({ chapter: null, location: null, lore: null }, st.cur || {});
+  st.cur = Object.assign({ chapter: null, location: null, lore: null, place: null }, st.cur || {});
+  if (!Array.isArray(st.places) || !st.places.length) st.places = defaults().places;
+  st.places.forEach((t) => {
+    t.images = t.images || [];
+    if (t.cover === undefined) t.cover = null;
+  });
   st.chapters.forEach((c) => {
     if (c.html == null) c.html = textToHtml(c.text);
     delete c.text;
@@ -1670,6 +1676,7 @@ function download(blob, name) {
 let chEditor;
 let loEditor;
 let mpEditor;
+let plEditor;
 let cEditor;
 
 function renderSideList(ul, items, currentId, label, onSelect) {
@@ -1700,6 +1707,10 @@ function currentChapter() {
 
 function currentLocation() {
   return state.locations.find((l) => l.id === state.cur.location) || state.locations[0];
+}
+
+function currentPlace() {
+  return state.places.find((t) => t.id === state.cur.place) || state.places[0];
 }
 
 function currentLore() {
@@ -2108,6 +2119,68 @@ function start() {
 
   $('#mapImages').addEventListener('click', () => openGallery(state.map, 'Imagens do mapa', '3/2', renderMap));
 
+  const placeList = $('#placeList');
+  const placeTitle = $('#placeTitle');
+  const placeWords = $('#placeWords');
+  const savePlace = makeSaver($('#placeSave'));
+
+  plEditor = mountEditor($('#placeEditor'), {
+    placeholder: 'Descreva este local: geografia, habitantes, história, segredos...',
+    onChange: () => {
+      const t = currentPlace();
+      t.html = plEditor.getHTML();
+      placeWords.textContent = plural(countWords(plEditor.el.innerText || ''));
+      savePlace();
+    }
+  });
+
+  function renderPlaceList() {
+    renderSideList(placeList, state.places, state.cur.place, (t) => t.title || 'Sem nome', (id) => {
+      state.cur.place = id;
+      save();
+      renderPlaces();
+    });
+  }
+
+  function renderPlaces() {
+    if (!state.places.length) state.places.push({ id: uid(), title: 'Primeiro Local', html: '<p><br></p>', images: [], cover: null });
+    const t = currentPlace();
+    state.cur.place = t.id;
+    renderPlaceList();
+    placeTitle.value = t.title;
+    plEditor.setHTML(t.html);
+    placeWords.textContent = plural(countWords(plEditor.el.innerText || ''));
+    renderShowcase($('#placeShow'), t, {});
+  }
+
+  placeTitle.addEventListener('input', () => {
+    currentPlace().title = placeTitle.value;
+    renderPlaceList();
+    savePlace();
+  });
+
+  $('#placeImages').addEventListener('click', () => openGallery(currentPlace(), 'Imagens do local', '16/9', renderPlaces));
+
+  $('#addPlace').addEventListener('click', () => {
+    const t = { id: uid(), title: 'Novo Local', html: '<p><br></p>', images: [], cover: null };
+    state.places.push(t);
+    state.cur.place = t.id;
+    save();
+    renderPlaces();
+    placeTitle.focus();
+    placeTitle.select();
+  });
+
+  $('#delPlace').addEventListener('click', () => {
+    const t = currentPlace();
+    if (!confirm('Excluir o local "' + (t.title || 'Sem nome') + '"? Isso não pode ser desfeito.')) return;
+    dropAll(t);
+    state.places = state.places.filter((x) => x.id !== t.id);
+    state.cur.place = null;
+    save();
+    renderPlaces();
+  });
+
   const loreList = $('#loreList');
   const loreTitle = $('#loreTitle');
   const loreWords = $('#loreWords');
@@ -2224,6 +2297,7 @@ function start() {
   renderChapters();
   renderBestiary();
   renderMap();
+  renderPlaces();
   renderLore();
   renderSuggestions();
   syncFormat();
@@ -2249,5 +2323,3 @@ async function boot() {
   save();
   start();
 }
-
-
