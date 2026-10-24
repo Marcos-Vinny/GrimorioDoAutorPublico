@@ -1,4 +1,5 @@
 const KEY = 'grimorio-do-autor-v1';
+let READONLY = false;
 const $ = (s, r) => (r || document).querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -129,15 +130,11 @@ const DEF_AUTO = Object.assign({}, PRESETS.romance.a);
 
 const IMG = {};
 
-const IDEAS_KEY = 'grimorio-ideias-v1';
 const ideasStore = {
   async load() {
-    const v = await store.get(IDEAS_KEY);
-    return Array.isArray(v) ? v : [];
+    return [];
   },
-  async save(list) {
-    await store.set(IDEAS_KEY, list);
-  }
+  async save() {}
 };
 
 const sugStore = {
@@ -349,6 +346,7 @@ function normalize(saved) {
 }
 
 function save() {
+  if (READONLY) return true;
   store.set(KEY, state).catch(() => alert('Não foi possível salvar no armazenamento do navegador.'));
   return true;
 }
@@ -996,7 +994,7 @@ function mountEditor(host, o) {
     (o.book ? '<button type="button" data-c="fmt" class="tb-fmt" title="Formatação do livro">⚙ Formatação</button>' : '');
   const el = document.createElement('div');
   el.className = 'rich' + (o.book ? ' book' : '');
-  el.contentEditable = 'true';
+  el.contentEditable = READONLY ? 'false' : 'true';
   el.spellcheck = true;
   el.dataset.ph = o.placeholder || '';
   host.append(tb, el);
@@ -1740,6 +1738,7 @@ function renderSideList(ul, items, currentId, label, onSelect) {
 }
 
 function showTab(name) {
+  if (name === 'ideias' && READONLY) name = 'livro';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
   try {
@@ -1888,6 +1887,11 @@ function dropAll(model) {
 
 function start() {
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  if (READONLY) {
+    document.body.classList.add('readonly');
+    document.querySelectorAll('input.title-input, #bookTitle').forEach((i) => (i.readOnly = true));
+  }
 
   const bookTitle = $('#bookTitle');
   bookTitle.value = state.title;
@@ -2767,6 +2771,7 @@ function start() {
   }
 
   async function loadIdeas() {
+    if (READONLY) return;
     ideaStatus.textContent = 'Carregando...';
     setIdeaForm(false);
     try {
@@ -2777,7 +2782,7 @@ function start() {
       renderIdeas();
     } catch (e) {
       ideaStatus.textContent = 'Não consegui carregar as ideias';
-      ideaList.innerHTML = '<p class="empty">As ideias não carregaram, então nada foi alterado. Tente recarregar a página.</p>';
+      ideaList.innerHTML = '<p class="empty">As ideias não carregaram, então nada foi alterado. Confira se o SQL das ideias já foi rodado no Supabase.</p>';
     }
   }
 
@@ -2809,7 +2814,7 @@ function start() {
     list.forEach((s) => {
       const note = document.createElement('div');
       note.className = 'note';
-      note.innerHTML = '<p>' + esc(s.text) + '</p><footer><span>— ' + esc(s.author) + ', ' + esc(s.date) + '</span>' + '<button type="button">Apagar</button>' + '</footer>';
+      note.innerHTML = '<p>' + esc(s.text) + '</p><footer><span>— ' + esc(s.author) + ', ' + esc(s.date) + '</span>' + (READONLY ? '' : '<button type="button">Apagar</button>') + '</footer>';
       const del = note.querySelector('button');
       if (del)
         del.addEventListener('click', async () => {
@@ -2873,5 +2878,3 @@ async function boot() {
   save();
   start();
 }
-
-boot();
