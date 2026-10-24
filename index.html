@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grimório do Autor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&family=EB+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Crimson+Text:ital,wght@0,400;0,700;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=MedievalSharp&family=Uncial+Antiqua&family=Metamorphous&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261024">
+</head>
+<body>
+
+<header class="topbar">
+  <button id="authBtn" class="btn ghost auth-btn" type="button">🔒</button>
+  <input id="bookTitle" class="book-title" placeholder="Título do seu livro" spellcheck="false">
+  <div class="divider"><span>⚜</span></div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="livro">📜 Livro</button>
+    <button class="tab" data-tab="bestiario">🐉 Bestiário</button>
+    <button class="tab" data-tab="mapa">🗺️ Mapa</button>
+    <button class="tab" data-tab="lore">📖 Lore</button>
+    <button class="tab" data-tab="sugestoes">🕯️ Sugestões</button>
+  </nav>
+</header>
+
+<main>
+
+  <section class="view active" id="view-livro">
+    <aside class="side">
+      <h2>Capítulos</h2>
+      <ul id="chapterList" class="side-list"></ul>
+      <button id="addChapter" class="btn">+ Novo capítulo</button>
+      <button id="openFormat" class="btn ghost">Formatação</button>
+      <button id="exportBook" class="btn ghost">Exportar livro</button>
+    </aside>
+    <div class="content">
+      <div class="content-head">
+        <input id="chapterTitle" class="title-input" placeholder="Título do capítulo" spellcheck="false">
+        <button id="delChapter" class="btn danger">Excluir</button>
+      </div>
+      <div id="chapterEditor"></div>
+      <div class="status">
+        <span id="wordCount">0 palavras</span>
+        <span id="saveState">Salvo ✓</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-bestiario">
+    <aside class="side">
+      <h2>Categorias</h2>
+      <ul id="locationList" class="side-list"></ul>
+      <button id="addLocation" class="btn">+ Nova categoria</button>
+    </aside>
+    <div class="content">
+      <div class="content-head">
+        <input id="locationName" class="title-input" placeholder="Nome da categoria" spellcheck="false">
+        <button id="addCreature" class="btn">+ Criatura</button>
+        <button id="delLocation" class="btn danger">Excluir categoria</button>
+      </div>
+      <div id="creatureGrid" class="grid"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-mapa">
+    <div class="content wide">
+      <div class="content-head">
+        <h2 class="section-title">O Mapa</h2>
+        <button id="mapImages" class="btn">Imagens do mapa</button>
+      </div>
+      <div id="mapShow" class="showcase"></div>
+      <div id="mapEditor"></div>
+      <div class="status"><span></span><span id="mapSave">Salvo ✓</span></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-lore">
+    <aside class="side">
+      <h2>Tópicos</h2>
+      <ul id="loreList" class="side-list"></ul>
+      <button id="addLore" class="btn">+ Novo tópico</button>
+    </aside>
+    <div class="content">
+      <div class="content-head">
+        <input id="loreTitle" class="title-input" placeholder="Título do tópico" spellcheck="false">
+        <button id="loreImages" class="btn">Imagens</button>
+        <button id="delLore" class="btn danger">Excluir</button>
+      </div>
+      <div id="loreShow" class="showcase"></div>
+      <div id="loreEditor"></div>
+      <div class="status">
+        <span id="loreWords">0 palavras</span>
+        <span id="loreSave">Salvo ✓</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-sugestoes">
+    <div class="content wide">
+      <h2 class="section-title">Mural de Sugestões</h2>
+      <form id="suggestForm" class="suggest-form">
+        <input id="sgAuthor" placeholder="Seu nome" maxlength="40" required>
+        <textarea id="sgText" placeholder="Deixe sua sugestão para o livro..." required></textarea>
+        <button class="btn" type="submit">Enviar sugestão</button>
+      </form>
+      <div id="suggestList" class="suggest-list"></div>
+    </div>
+  </section>
+
+</main>
+
+<dialog id="creatureView" class="wide">
+  <div class="dlg-pad">
+    <div id="cvShow" class="showcase"></div>
+    <h3 id="cvName" class="cv-name"></h3>
+    <div id="cvDesc" class="rich-view"></div>
+    <div class="dialog-actions">
+      <button type="button" id="cvDel" class="btn danger">Excluir</button>
+      <button type="button" id="cvEdit" class="btn ghost">Editar</button>
+      <button type="button" id="cvClose" class="btn">Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="creatureDialog" class="wide">
+  <form id="creatureForm" class="dlg-pad">
+    <h3 id="creatureDialogTitle">Nova criatura</h3>
+    <label class="fld">Nome
+      <input id="cName" maxlength="80" required>
+    </label>
+    <div class="fld">Descrição
+      <div id="cDescEditor"></div>
+    </div>
+    <div class="fld">Imagens
+      <div id="cGallery"></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="cCancel" class="btn ghost">Cancelar</button>
+      <button type="submit" class="btn">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="galDialog" class="wide">
+  <div class="dlg-pad">
+    <h3 id="galTitle">Imagens</h3>
+    <div id="galHost"></div>
+    <div class="dialog-actions">
+      <button type="button" id="galClose" class="btn">Concluído</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="formatDialog" class="wide">
+  <div class="dlg-pad">
+    <h3>Formatação do livro</h3>
+    <label class="fld">Predefinição
+      <select id="fPreset"></select>
+    </label>
+    <p id="fPresetNote" class="hint"></p>
+
+    <fieldset>
+      <legend>Texto</legend>
+      <div class="fgrid">
+        <label class="fld">Fonte<select data-f="font"></select></label>
+        <label class="fld">Tamanho (pt)<input type="number" data-f="size" min="8" max="20" step="0.5"></label>
+        <label class="fld">Entrelinha<input type="number" data-f="ls" min="1" max="3" step="0.05"></label>
+        <label class="fld">Alinhamento
+          <select data-f="align">
+            <option value="left">Esquerda</option>
+            <option value="justify">Justificado</option>
+          </select>
+        </label>
+        <label class="fld">Recuo da 1ª linha (cm)<input type="number" data-f="indent" min="0" max="3" step="0.05"></label>
+        <label class="fld">Espaço entre parágrafos (pt)<input type="number" data-f="gap" min="0" max="30" step="1"></label>
+      </div>
+      <label class="chk"><input type="checkbox" data-f="fnoi"> Sem recuo no 1º parágrafo do capítulo e após quebra de cena</label>
+      <label class="chk"><input type="checkbox" data-f="hyph"> Hifenização automática (PDF, HTML e Word)</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Página</legend>
+      <div class="fgrid">
+        <label class="fld">Tamanho<select data-f="page"></select></label>
+        <label class="fld">Margem superior (cm)<input type="number" data-f="mt" min="0.5" max="6" step="0.1"></label>
+        <label class="fld">Margem inferior (cm)<input type="number" data-f="mb" min="0.5" max="6" step="0.1"></label>
+        <label class="fld">Margem interna (cm)<input type="number" data-f="mi" min="0.5" max="6" step="0.1"></label>
+        <label class="fld">Margem externa (cm)<input type="number" data-f="mo" min="0.5" max="6" step="0.1"></label>
+      </div>
+      <label class="chk"><input type="checkbox" data-f="pnum"> Numerar páginas</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Capítulos e estrutura</legend>
+      <div class="fgrid">
+        <label class="fld">Alinhamento do título
+          <select data-f="chAlign">
+            <option value="center">Centralizado</option>
+            <option value="left">Esquerda</option>
+          </select>
+        </label>
+        <label class="fld">Tamanho do título (pt)<input type="number" data-f="chSize" min="10" max="48" step="1"></label>
+        <label class="fld">Numeração
+          <select data-f="chNum">
+            <option value="none">Só o título</option>
+            <option value="word">Capítulo 1</option>
+            <option value="num">1</option>
+          </select>
+        </label>
+        <label class="fld">Espaço acima do título (cm)<input type="number" data-f="sink" min="0" max="12" step="0.5"></label>
+        <label class="fld">Símbolo de quebra de cena<select data-f="sbSym"></select></label>
+      </div>
+      <label class="chk"><input type="checkbox" data-f="newPage"> Cada capítulo começa em página nova</label>
+      <label class="chk"><input type="checkbox" data-f="chUpper"> Título do capítulo em caixa-alta</label>
+      <label class="chk"><input type="checkbox" data-f="drop"> Letra capitular no início do capítulo (PDF, HTML)</label>
+      <label class="chk"><input type="checkbox" data-f="titlePage"> Folha de rosto</label>
+      <label class="chk"><input type="checkbox" data-f="toc"> Sumário</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Automático enquanto escrevo</legend>
+      <label class="chk"><input type="checkbox" data-a="quotes"> Aspas curvas (“ ” e ‘ ’)</label>
+      <label class="chk"><input type="checkbox" data-a="dash"> Travessão de diálogo (- no início vira —, -- vira —)</label>
+      <label class="chk"><input type="checkbox" data-a="ellipsis"> Reticências (... vira …)</label>
+      <label class="chk"><input type="checkbox" data-a="spaces"> Impedir espaços duplos</label>
+      <label class="chk"><input type="checkbox" data-a="scene"> Quebra de cena (*** ou --- e Enter viram o símbolo)</label>
+      <label class="chk"><input type="checkbox" data-a="caps"> Maiúscula após ponto final, ! ou ? e no início do parágrafo</label>
+      <div class="dialog-actions left">
+        <button type="button" id="fApplyOne" class="btn ghost">Aplicar ao capítulo atual</button>
+        <button type="button" id="fApplyAll" class="btn ghost">Aplicar a todos os capítulos</button>
+      </div>
+    </fieldset>
+
+    <div class="dialog-actions">
+      <button type="button" id="fClose" class="btn">Concluído</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="exportDialog">
+  <div class="dlg-pad">
+    <h3>Exportar livro</h3>
+    <label class="fld">Formato
+      <select id="xFormat">
+        <option value="pdf">PDF</option>
+        <option value="docx">Word (.docx)</option>
+        <option value="epub">E-book (.epub)</option>
+        <option value="html">Página web (.html)</option>
+        <option value="rtf">Rich Text (.rtf)</option>
+        <option value="md">Markdown (.md)</option>
+        <option value="txt">Texto (.txt)</option>
+      </select>
+    </label>
+    <p id="xInfo" class="hint"></p>
+    <label class="fld">Capítulos
+      <select id="xScope">
+        <option value="all">Livro inteiro</option>
+        <option value="current">Somente o capítulo atual</option>
+      </select>
+    </label>
+    <label class="fld">Nome do autor (folha de rosto)
+      <input id="xAuthor" maxlength="80">
+    </label>
+    <div class="dialog-actions">
+      <button type="button" id="xCancel" class="btn ghost">Cancelar</button>
+      <button type="button" id="xGo" class="btn">Exportar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="viewer">
+  <div id="vStage" class="v-stage"><img id="vImg" alt="" draggable="false"></div>
+  <div class="v-bar">
+    <button type="button" id="vPrev" title="Anterior">‹</button>
+    <span id="vCount"></span>
+    <button type="button" id="vNext" title="Próxima">›</button>
+    <button type="button" id="vOut" title="Diminuir">−</button>
+    <button type="button" id="vIn" title="Ampliar">+</button>
+    <button type="button" id="vReset" title="Tamanho original">⟲</button>
+    <button type="button" id="vClose" title="Fechar">✕</button>
+  </div>
+</dialog>
+
+<dialog id="loginDialog">
+  <form id="loginForm" class="dlg-pad">
+    <h3>🔒 Liberar edição</h3>
+    <label class="fld">Código
+      <input id="loginPass" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required>
+    </label>
+    <p id="loginMsg" class="hint"></p>
+    <div class="dialog-actions">
+      <button type="button" id="loginCancel" class="btn ghost">Cancelar</button>
+      <button type="submit" class="btn">Liberar</button>
+    </div>
+  </form>
+</dialog>
+
+<button id="updateBar" class="update-bar" type="button" hidden>✨ O livro foi atualizado. Toque para ver as novidades</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="script.js?v=20261024"></script>
+<script src="cloud.js?v=20261024"></script>
+</body>
+</html>
+
