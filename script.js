@@ -130,6 +130,13 @@ const DEF_AUTO = Object.assign({}, PRESETS.romance.a);
 
 const IMG = {};
 
+const ideasStore = {
+  async load() {
+    return [];
+  },
+  async save() {}
+};
+
 const sugStore = {
   async list() {
     return state.suggestions.slice();
@@ -252,7 +259,7 @@ function defaults() {
     title: '',
     author: '',
     chapters: [{ id: uid(), title: 'Capítulo 1', html: '<p><br></p>' }],
-    locations: [{ id: uid(), name: 'Primeira Categoria', creatures: [] }],
+    locations: [{ id: uid(), name: 'Primeira Categoria', creatures: [], parent: null, open: false }],
     map: { html: '<p><br></p>', images: [], cover: null },
     places: [{ id: uid(), title: 'Primeiro Local', html: '<p><br></p>', images: [], cover: null }],
     lore: [{ id: uid(), title: 'Primeiro Tópico', html: '<p><br></p>', images: [], cover: null, parent: null, open: false, view: 'page', entries: [] }],
@@ -281,6 +288,21 @@ function normalize(saved) {
     if (t.html == null) t.html = textToHtml(t.text);
     delete t.text;
     migrateImages(t, '16/9');
+  });
+  const locById = {};
+  st.locations.forEach((l) => (locById[l.id] = l));
+  st.locations.forEach((l) => {
+    if (!l.parent || !locById[l.parent] || l.parent === l.id) l.parent = null;
+    if (l.open === undefined) l.open = false;
+  });
+  st.locations.forEach((l) => {
+    let p = l;
+    let n = 0;
+    while (p && p.parent && n < 100) {
+      p = locById[p.parent];
+      n++;
+    }
+    if (n >= 100) l.parent = null;
   });
   const loreById = {};
   st.lore.forEach((t) => (loreById[t.id] = t));
@@ -1716,6 +1738,7 @@ function renderSideList(ul, items, currentId, label, onSelect) {
 }
 
 function showTab(name) {
+  if (name === 'ideias' && READONLY) name = 'livro';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
   try {
@@ -1733,6 +1756,96 @@ function currentLocation() {
 
 function currentPlace() {
   return state.places.find((t) => t.id === state.cur.place) || state.places[0];
+}
+
+function treeKids(list, pid) {
+  return list.filter((t) => (t.parent || null) === (pid || null));
+}
+
+function treeBelow(list, id) {
+  const out = [];
+  treeKids(list, id).forEach((k) => {
+    out.push(k);
+    treeBelow(list, k.id).forEach((x) => out.push(x));
+  });
+  return out;
+}
+
+function treePath(list, id) {
+  const out = [];
+  let t = list.find((x) => x.id === id);
+  let n = 0;
+  while (t && n++ < 100) {
+    out.unshift(t);
+    const pid = t.parent;
+    t = pid ? list.find((x) => x.id === pid) : null;
+  }
+  return out;
+}
+
+function renderTree(ul, list, curId, label, onSelect, onToggle) {
+  ul.innerHTML = '';
+  (function walk(pid, depth) {
+    treeKids(list, pid).forEach((t) => {
+      const kids = treeKids(list, t.id);
+      const li = document.createElement('li');
+      const row = document.createElement('div');
+      row.className = 'tree-row';
+      row.style.marginLeft = depth * 14 + 'px';
+      const tog = document.createElement('button');
+      tog.type = 'button';
+      tog.className = 'tree-tog';
+      tog.textContent = kids.length ? (t.open ? '▾' : '▸') : '·';
+      tog.disabled = !kids.length;
+      tog.title = t.open ? 'Recolher' : 'Expandir';
+      tog.addEventListener('click', () => {
+        t.open = !t.open;
+        onToggle();
+      });
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'tree-name';
+      if (t.id === curId) name.classList.add('active');
+      name.textContent = label(t);
+      if (kids.length) {
+        const n = document.createElement('span');
+        n.className = 'tree-count';
+        n.textContent = kids.length;
+        name.appendChild(n);
+      }
+      name.addEventListener('click', () => onSelect(t.id));
+      row.appendChild(tog);
+      row.appendChild(name);
+      li.appendChild(row);
+      ul.appendChild(li);
+      if (kids.length && t.open) walk(t.id, depth + 1);
+    });
+  })(null, 0);
+}
+
+function renderCrumb(host, list, id, label, onSelect) {
+  const path = treePath(list, id);
+  host.innerHTML = '';
+  host.hidden = path.length < 2;
+  path.forEach((p, i) => {
+    if (i) {
+      const sep = document.createElement('i');
+      sep.textContent = '›';
+      host.appendChild(sep);
+    }
+    if (i === path.length - 1) {
+      const cur = document.createElement('span');
+      cur.className = 'cur';
+      cur.textContent = label(p);
+      host.appendChild(cur);
+    } else {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label(p);
+      b.addEventListener('click', () => onSelect(p.id));
+      host.appendChild(b);
+    }
+  });
 }
 
 function newLore(parent) {
@@ -2008,19 +2121,77 @@ function start() {
   let committed = false;
   let isEdit = false;
 
+  const locCrumb = $('#locCrumb');
+  const locKidsBox = $('#locKids');
+  const locParent = $('#locParent');
+  const locLabel = (l) => l.name || 'Sem nome';
+
+  function selectLocation(id) {
+    treePath(state.locations, id).slice(0, -1).forEach((a) => (a.open = true));
+    state.cur.location = id;
+    save();
+    renderBestiary();
+  }
+
   function renderLocationList() {
-    renderSideList(locationList, state.locations, state.cur.location, (l) => l.name || 'Sem nome', (id) => {
-      state.cur.location = id;
+    renderTree(locationList, state.locations, state.cur.location, locLabel, selectLocation, () => {
       save();
-      renderBestiary();
+      renderLocationList();
     });
   }
 
+  function renderLocKids(loc) {
+    const kids = treeKids(state.locations, loc.id);
+    locKidsBox.innerHTML = '';
+    locKidsBox.hidden = !kids.length;
+    if (!kids.length) return;
+    const h = document.createElement('h3');
+    h.textContent = 'Subcategorias (' + kids.length + ')';
+    locKidsBox.appendChild(h);
+    const row = document.createElement('div');
+    row.className = 'kids-grid';
+    kids.forEach((k) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kid';
+      b.textContent = locLabel(k);
+      const n = treeKids(state.locations, k.id).length;
+      if (n) {
+        const sm = document.createElement('small');
+        sm.textContent = n + (n === 1 ? ' subcategoria' : ' subcategorias');
+        b.appendChild(sm);
+      }
+      b.addEventListener('click', () => selectLocation(k.id));
+      row.appendChild(b);
+    });
+    locKidsBox.appendChild(row);
+  }
+
+  function fillLocParent(loc) {
+    const blocked = new Set([loc.id].concat(treeBelow(state.locations, loc.id).map((x) => x.id)));
+    locParent.innerHTML = '';
+    const root = document.createElement('option');
+    root.value = '';
+    root.textContent = 'Nenhuma (categoria principal)';
+    locParent.appendChild(root);
+    state.locations.forEach((x) => {
+      if (blocked.has(x.id)) return;
+      const o = document.createElement('option');
+      o.value = x.id;
+      o.textContent = treePath(state.locations, x.id).map(locLabel).join(' › ');
+      locParent.appendChild(o);
+    });
+    locParent.value = loc.parent || '';
+  }
+
   function renderBestiary() {
-    if (!state.locations.length) state.locations.push({ id: uid(), name: 'Primeira Categoria', creatures: [] });
+    if (!state.locations.length) state.locations.push({ id: uid(), name: 'Primeira Categoria', creatures: [], parent: null, open: false });
     const loc = currentLocation();
     state.cur.location = loc.id;
     renderLocationList();
+    renderCrumb(locCrumb, state.locations, loc.id, locLabel, selectLocation);
+    renderLocKids(loc);
+    fillLocParent(loc);
     locationName.value = loc.name;
     creatureGrid.innerHTML = '';
     if (!loc.creatures.length) {
@@ -2049,28 +2220,49 @@ function start() {
   }
 
   locationName.addEventListener('input', () => {
-    currentLocation().name = locationName.value;
+    const l = currentLocation();
+    l.name = locationName.value;
     renderLocationList();
+    renderCrumb(locCrumb, state.locations, l.id, locLabel, selectLocation);
+    fillLocParent(l);
     save();
   });
 
-  $('#addLocation').addEventListener('click', () => {
-    const l = { id: uid(), name: 'Nova Categoria', creatures: [] };
+  locParent.addEventListener('change', () => {
+    const l = currentLocation();
+    l.parent = locParent.value || null;
+    treePath(state.locations, l.id).slice(0, -1).forEach((a) => (a.open = true));
+    save();
+    renderBestiary();
+  });
+
+  function addLocation(parent) {
+    const l = { id: uid(), name: parent ? 'Nova Subcategoria' : 'Nova Categoria', creatures: [], parent: parent ? parent.id : null, open: false };
+    if (parent) parent.open = true;
     state.locations.push(l);
     state.cur.location = l.id;
     save();
     renderBestiary();
     locationName.focus();
     locationName.select();
-  });
+  }
+
+  $('#addLocation').addEventListener('click', () => addLocation(null));
+  $('#addLocSub').addEventListener('click', () => addLocation(currentLocation()));
 
   $('#delLocation').addEventListener('click', () => {
     const l = currentLocation();
-    const extra = l.creatures.length ? ' As ' + l.creatures.length + ' criaturas dela também serão apagadas.' : '';
-    if (!confirm('Excluir a categoria "' + (l.name || 'Sem nome') + '"?' + extra)) return;
-    l.creatures.forEach(dropAll);
-    state.locations = state.locations.filter((x) => x.id !== l.id);
-    state.cur.location = null;
+    const below = treeBelow(state.locations, l.id);
+    const all = [l].concat(below);
+    const total = all.reduce((n, x) => n + x.creatures.length, 0);
+    let extra = '';
+    if (below.length) extra += ' As ' + below.length + (below.length === 1 ? ' subcategoria dentro dela' : ' subcategorias dentro dela') + ' também serão apagadas.';
+    if (total) extra += ' ' + total + (total === 1 ? ' criatura será apagada.' : ' criaturas serão apagadas.');
+    if (!confirm('Excluir a categoria "' + locLabel(l) + '"?' + extra)) return;
+    const gone = new Set(all.map((x) => x.id));
+    all.forEach((x) => x.creatures.forEach(dropAll));
+    state.locations = state.locations.filter((x) => !gone.has(x.id));
+    state.cur.location = l.parent || null;
     save();
     renderBestiary();
   });
@@ -2519,6 +2711,92 @@ function start() {
     renderLore();
   });
 
+  const ideaList = $('#ideaList');
+  const ideaForm = $('#ideaForm');
+  const ideaText = $('#ideaText');
+  const ideaStatus = $('#ideaSave');
+  let ideas = [];
+  let ideasReady = false;
+  let ideaTimer = null;
+
+  function setIdeaForm(on) {
+    ideaForm.querySelectorAll('textarea,button').forEach((x) => (x.disabled = !on));
+  }
+
+  function queueIdeasSave() {
+    ideaStatus.textContent = 'Salvando...';
+    clearTimeout(ideaTimer);
+    ideaTimer = setTimeout(async () => {
+      try {
+        await ideasStore.save(ideas);
+        ideaStatus.textContent = 'Salvo ✓';
+      } catch (e) {
+        ideaStatus.textContent = 'Não salvou. Tente de novo.';
+      }
+    }, 700);
+  }
+
+  function renderIdeas() {
+    ideaList.innerHTML = '';
+    if (!ideas.length) {
+      ideaList.innerHTML = '<p class="empty">Nenhuma ideia ainda.</p>';
+      return;
+    }
+    ideas.forEach((it) => {
+      const note = document.createElement('div');
+      note.className = 'note idea';
+      const ta = document.createElement('textarea');
+      ta.rows = 3;
+      ta.value = it.text;
+      ta.addEventListener('input', () => {
+        it.text = ta.value;
+        queueIdeasSave();
+      });
+      const foot = document.createElement('footer');
+      const sp = document.createElement('span');
+      sp.textContent = it.date || '';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = 'Apagar';
+      del.addEventListener('click', () => {
+        if (!confirm('Apagar esta ideia?')) return;
+        ideas = ideas.filter((x) => x.id !== it.id);
+        renderIdeas();
+        queueIdeasSave();
+      });
+      foot.append(sp, del);
+      note.append(ta, foot);
+      ideaList.appendChild(note);
+    });
+  }
+
+  async function loadIdeas() {
+    if (READONLY) return;
+    ideaStatus.textContent = 'Carregando...';
+    setIdeaForm(false);
+    try {
+      ideas = await ideasStore.load();
+      ideasReady = true;
+      ideaStatus.textContent = 'Salvo ✓';
+      setIdeaForm(true);
+      renderIdeas();
+    } catch (e) {
+      ideaStatus.textContent = 'Não consegui carregar as ideias';
+      ideaList.innerHTML = '<p class="empty">As ideias não carregaram, então nada foi alterado. Confira se o SQL das ideias já foi rodado no Supabase.</p>';
+    }
+  }
+
+  ideaForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!ideasReady) return;
+    const text = ideaText.value.trim();
+    if (!text) return;
+    ideas.unshift({ id: uid(), text: text, date: new Date().toLocaleDateString('pt-BR') });
+    ideaText.value = '';
+    renderIdeas();
+    queueIdeasSave();
+  });
+
   const suggestList = $('#suggestList');
 
   async function renderSuggestions() {
@@ -2575,6 +2853,7 @@ function start() {
   renderMap();
   renderPlaces();
   renderLore();
+  loadIdeas();
   renderSuggestions();
   syncFormat();
 

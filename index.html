@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&family=EB+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Crimson+Text:ital,wght@0,400;0,700;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=MedievalSharp&family=Uncial+Antiqua&family=Metamorphous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261028">
+<link rel="stylesheet" href="style.css?v=20261029">
 </head>
 <body>
 
@@ -21,6 +21,7 @@
     <button class="tab" data-tab="mapa">🗺️ Mapa</button>
     <button class="tab" data-tab="lore">📖 Lore</button>
     <button class="tab" data-tab="sugestoes">🕯️ Sugestões</button>
+    <button class="tab" data-tab="ideias">💡 Ideias soltas</button>
   </nav>
 </header>
 
@@ -54,11 +55,18 @@
       <button id="addLocation" class="btn">+ Nova categoria</button>
     </aside>
     <div class="content">
+      <nav id="locCrumb" class="crumb" hidden></nav>
       <div class="content-head">
         <input id="locationName" class="title-input" placeholder="Nome da categoria" spellcheck="false">
         <button id="addCreature" class="btn">+ Criatura</button>
+        <button id="addLocSub" class="btn">+ Subcategoria</button>
         <button id="delLocation" class="btn danger">Excluir categoria</button>
       </div>
+      <div id="locMoveRow" class="move-row">
+        <label for="locParent">Dentro de</label>
+        <select id="locParent"></select>
+      </div>
+      <div id="locKids" class="kids" hidden></div>
       <div id="creatureGrid" class="grid"></div>
     </div>
   </section>
@@ -125,6 +133,18 @@
         <span id="loreWords">0 palavras</span>
         <span id="loreSave">Salvo ✓</span>
       </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-ideias">
+    <div class="content wide">
+      <h2 class="section-title">Ideias soltas</h2>
+      <form id="ideaForm" class="suggest-form">
+        <textarea id="ideaText" placeholder="Anote uma ideia solta..." required></textarea>
+        <button class="btn" type="submit">Guardar ideia</button>
+      </form>
+      <div id="ideaList" class="suggest-list"></div>
+      <div class="status"><span></span><span id="ideaSave">Salvo ✓</span></div>
     </div>
   </section>
 
@@ -331,7 +351,7 @@
 <button id="updateBar" class="update-bar" type="button" hidden>✨ O livro foi atualizado. Toque para ver as novidades</button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=20261028"></script>
-<script src="cloud.js?v=20261028"></script>
+<script src="script.js?v=20261029"></script>
+<script src="cloud.js?v=20261029"></script>
 </body>
 </html>

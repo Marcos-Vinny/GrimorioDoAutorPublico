@@ -1026,6 +1026,8 @@ body.readonly #loreImages,
 body.readonly #addLore,
 body.readonly #delLore,
 body.readonly #addLoreSub,
+body.readonly #addLocSub,
+body.readonly #locMoveRow,
 body.readonly #loreMoveRow,
 body.readonly .card-add,
 body.readonly #addPlace,
@@ -1222,4 +1224,20 @@ body.readonly .rich {
 
 .kids-sep {
   margin-top: 16px !important;
+}
+
+body.readonly .tab[data-tab="ideias"],
+body.readonly #view-ideias {
+  display: none !important;
+}
+.idea textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  font: inherit;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid #b99a5a;
+  border-radius: 4px;
+  padding: 8px;
 }

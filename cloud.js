@@ -16,7 +16,7 @@
   window.addEventListener('unhandledrejection', (e) => diag('Erro: ' + ((e.reason && e.reason.message) || e.reason)));
   const wait = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('o servidor não respondeu')), ms))]);
 
-  if (typeof sugStore === 'undefined' || typeof READONLY === 'undefined') {
+  if (typeof sugStore === 'undefined' || typeof READONLY === 'undefined' || typeof ideasStore === 'undefined') {
     diag('O arquivo script.js está desatualizado (versão antiga). Troque pelo novo e aperte Ctrl+F5.');
     boot();
     return;
@@ -118,6 +118,19 @@
       diag('Não consegui carregar as imagens: ' + e.message);
     }
     return out;
+  };
+
+  ideasStore.load = async function () {
+    const r = await wait(sb.rpc('grimorio_ideas_get', { p_code: CODE }), 15000);
+    if (r.error) throw r.error;
+    if (!Array.isArray(r.data)) throw new Error('sem acesso');
+    return r.data;
+  };
+
+  ideasStore.save = async function (list) {
+    const r = await wait(sb.rpc('grimorio_ideas_save', { p_code: CODE, p_data: list }), 15000);
+    if (r.error) throw r.error;
+    if (r.data !== true) throw new Error('não salvou');
   };
 
   // ---------- Sugestões: todo mundo envia, só quem tem o código apaga ----------
