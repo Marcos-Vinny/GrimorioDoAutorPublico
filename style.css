@@ -1000,86 +1000,6 @@ legend {
   }
 }
 
-/* ===== Modo leitura (quem não está logado) ===== */
-.auth-btn {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  z-index: 5;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  font-size: 1.3rem;
-  line-height: 1;
-}
-.topbar { position: relative; }
-
-body.readonly #addChapter,
-body.readonly #openFormat,
-body.readonly #exportBook,
-body.readonly #delChapter,
-body.readonly #addLocation,
-body.readonly #addCreature,
-body.readonly #delLocation,
-body.readonly #mapImages,
-body.readonly #loreImages,
-body.readonly #addLore,
-body.readonly #delLore,
-body.readonly #addLoreSub,
-body.readonly #addLocSub,
-body.readonly #locMoveRow,
-body.readonly #loreMoveRow,
-body.readonly .card-add,
-body.readonly #addPlace,
-body.readonly #delPlace,
-body.readonly #placeImages,
-body.readonly #cvDel,
-body.readonly #cvEdit,
-body.readonly .tb {
-  display: none !important;
-}
-body.readonly .title-input,
-body.readonly .book-title {
-  pointer-events: none;
-}
-body.readonly .rich {
-  cursor: default;
-}
-
-.update-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 50;
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 1px solid #c9a24a;
-  background: #2a1f14;
-  color: #f2e4c0;
-  font: inherit;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-}
-.update-bar[hidden] {
-  display: none;
-}
-
-.diag-box {
-  position: fixed;
-  left: 12px;
-  bottom: 12px;
-  max-width: min(420px, 90vw);
-  z-index: 60;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #5a1a1a;
-  color: #fff;
-  font: 13px/1.35 sans-serif;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-}
-
 #view-mapa.active {
   flex-direction: column;
 }
@@ -1226,10 +1146,6 @@ body.readonly .rich {
   margin-top: 16px !important;
 }
 
-body.readonly .tab[data-tab="ideias"],
-body.readonly #view-ideias {
-  display: none !important;
-}
 .idea textarea {
   width: 100%;
   min-height: 72px;
