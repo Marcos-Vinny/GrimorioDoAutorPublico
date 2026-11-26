@@ -1,5 +1,4 @@
 const KEY = 'grimorio-do-autor-v1';
-let READONLY = false;
 const $ = (s, r) => (r || document).querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -130,11 +129,15 @@ const DEF_AUTO = Object.assign({}, PRESETS.romance.a);
 
 const IMG = {};
 
+const IDEAS_KEY = 'grimorio-ideias-v1';
 const ideasStore = {
   async load() {
-    return [];
+    const v = await store.get(IDEAS_KEY);
+    return Array.isArray(v) ? v : [];
   },
-  async save() {}
+  async save(list) {
+    await store.set(IDEAS_KEY, list);
+  }
 };
 
 const sugStore = {
@@ -345,9 +348,73 @@ function normalize(saved) {
   return st;
 }
 
+// ---------- Projetos ----------
+// O que é salvo no navegador é o "workspace": { v: 2, projects: [{ id, name, data }] }.
+// "state" continua sendo o livro do projeto aberto, então o resto do código não muda.
+let WS;
+const PROJ_KEY = KEY + '-proj';
+
+function normalizeWorkspace(saved) {
+  if (saved && Array.isArray(saved.projects) && saved.projects.length) {
+    const ws = { v: 2, projects: saved.projects };
+    ws.projects.forEach((p) => {
+      p.id = p.id || uid();
+      p.name = String(p.name || '').trim() || 'Sem nome';
+      p.data = normalize(p.data);
+    });
+    return ws;
+  }
+  // livro antigo (um só): vira o primeiro projeto, sem perder nada
+  const data = normalize(saved);
+  return { v: 2, projects: [{ id: uid(), name: (data.title || '').trim() || 'Meu livro', data: data }] };
+}
+
+function newProject(name) {
+  return { id: uid(), name: name, data: normalize(null) };
+}
+
+function currentProject() {
+  return WS.projects.find((p) => p.data === state) || WS.projects[0];
+}
+
+function pickProject() {
+  let id = null;
+  try {
+    id = localStorage.getItem(PROJ_KEY);
+  } catch (e) {}
+  return WS.projects.find((p) => p.id === id) || WS.projects[0];
+}
+
+function rememberProject(p) {
+  try {
+    localStorage.setItem(PROJ_KEY, p.id);
+  } catch (e) {}
+}
+
+function projectImageIds(st) {
+  const ids = [];
+  const add = (m) => (m && m.images ? m.images : []).forEach((i) => ids.push(i));
+  st.locations.forEach((l) => (l.creatures || []).forEach(add));
+  add(st.map);
+  st.places.forEach(add);
+  st.lore.forEach((t) => {
+    add(t);
+    (t.entries || []).forEach(add);
+  });
+  return ids;
+}
+
+function projectStats(st) {
+  const words = st.chapters.reduce((n, c) => {
+    const d = document.createElement('div');
+    d.innerHTML = c.html || '';
+    return n + countWords(d.textContent || '');
+  }, 0);
+  return st.chapters.length + (st.chapters.length === 1 ? ' capítulo' : ' capítulos') + ' · ' + plural(words);
+}
+
 function save() {
-  if (READONLY) return true;
-  store.set(KEY, state).catch(() => alert('Não foi possível salvar no armazenamento do navegador.'));
+  store.set(KEY, WS).catch(() => alert('Não foi possível salvar no armazenamento do navegador.'));
   return true;
 }
 
@@ -994,7 +1061,7 @@ function mountEditor(host, o) {
     (o.book ? '<button type="button" data-c="fmt" class="tb-fmt" title="Formatação do livro">⚙ Formatação</button>' : '');
   const el = document.createElement('div');
   el.className = 'rich' + (o.book ? ' book' : '');
-  el.contentEditable = READONLY ? 'false' : 'true';
+  el.contentEditable = 'true';
   el.spellcheck = true;
   el.dataset.ph = o.placeholder || '';
   host.append(tb, el);
@@ -1738,7 +1805,6 @@ function renderSideList(ul, items, currentId, label, onSelect) {
 }
 
 function showTab(name) {
-  if (name === 'ideias' && READONLY) name = 'livro';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
   try {
@@ -1887,11 +1953,6 @@ function dropAll(model) {
 
 function start() {
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-
-  if (READONLY) {
-    document.body.classList.add('readonly');
-    document.querySelectorAll('input.title-input, #bookTitle').forEach((i) => (i.readOnly = true));
-  }
 
   const bookTitle = $('#bookTitle');
   bookTitle.value = state.title;
@@ -2716,8 +2777,12 @@ function start() {
   const ideaText = $('#ideaText');
   const ideaStatus = $('#ideaSave');
   let ideas = [];
+  let otherIdeas = [];
   let ideasReady = false;
   let ideaTimer = null;
+  let ideaDirty = false;
+  // ideias antigas (sem projeto) pertencem ao primeiro projeto
+  const ideaOwner = (it) => it.project || WS.projects[0].id;
 
   function setIdeaForm(on) {
     ideaForm.querySelectorAll('textarea,button').forEach((x) => (x.disabled = !on));
@@ -2725,15 +2790,22 @@ function start() {
 
   function queueIdeasSave() {
     ideaStatus.textContent = 'Salvando...';
+    ideaDirty = true;
     clearTimeout(ideaTimer);
-    ideaTimer = setTimeout(async () => {
-      try {
-        await ideasStore.save(ideas);
-        ideaStatus.textContent = 'Salvo ✓';
-      } catch (e) {
-        ideaStatus.textContent = 'Não salvou. Tente de novo.';
-      }
-    }, 700);
+    ideaTimer = setTimeout(flushIdeas, 700);
+  }
+
+  async function flushIdeas() {
+    clearTimeout(ideaTimer);
+    if (!ideaDirty || !ideasReady) return;
+    ideaDirty = false;
+    try {
+      await ideasStore.save(otherIdeas.concat(ideas));
+      ideaStatus.textContent = 'Salvo ✓';
+    } catch (e) {
+      ideaDirty = true;
+      ideaStatus.textContent = 'Não salvou. Tente de novo.';
+    }
   }
 
   function renderIdeas() {
@@ -2771,18 +2843,24 @@ function start() {
   }
 
   async function loadIdeas() {
-    if (READONLY) return;
     ideaStatus.textContent = 'Carregando...';
     setIdeaForm(false);
+    ideasReady = false;
+    ideas = [];
+    otherIdeas = [];
+    ideaList.innerHTML = '';
+    const mine = currentProject().id;
     try {
-      ideas = await ideasStore.load();
+      const all = await ideasStore.load();
+      if (currentProject().id !== mine) return; // trocou de projeto enquanto carregava
+      all.forEach((it) => (ideaOwner(it) === mine ? ideas : otherIdeas).push(it));
       ideasReady = true;
       ideaStatus.textContent = 'Salvo ✓';
       setIdeaForm(true);
       renderIdeas();
     } catch (e) {
       ideaStatus.textContent = 'Não consegui carregar as ideias';
-      ideaList.innerHTML = '<p class="empty">As ideias não carregaram, então nada foi alterado. Confira se o SQL das ideias já foi rodado no Supabase.</p>';
+      ideaList.innerHTML = '<p class="empty">As ideias não carregaram, então nada foi alterado. Tente recarregar a página.</p>';
     }
   }
 
@@ -2791,7 +2869,7 @@ function start() {
     if (!ideasReady) return;
     const text = ideaText.value.trim();
     if (!text) return;
-    ideas.unshift({ id: uid(), text: text, date: new Date().toLocaleDateString('pt-BR') });
+    ideas.unshift({ id: uid(), text: text, date: new Date().toLocaleDateString('pt-BR'), project: currentProject().id });
     ideaText.value = '';
     renderIdeas();
     queueIdeasSave();
@@ -2814,7 +2892,7 @@ function start() {
     list.forEach((s) => {
       const note = document.createElement('div');
       note.className = 'note';
-      note.innerHTML = '<p>' + esc(s.text) + '</p><footer><span>— ' + esc(s.author) + ', ' + esc(s.date) + '</span>' + (READONLY ? '' : '<button type="button">Apagar</button>') + '</footer>';
+      note.innerHTML = '<p>' + esc(s.text) + '</p><footer><span>— ' + esc(s.author) + ', ' + esc(s.date) + '</span>' + '<button type="button">Apagar</button>' + '</footer>';
       const del = note.querySelector('button');
       if (del)
         del.addEventListener('click', async () => {
@@ -2848,14 +2926,142 @@ function start() {
   });
   window.addEventListener('pagehide', save);
 
-  renderChapters();
-  renderBestiary();
-  renderMap();
-  renderPlaces();
-  renderLore();
-  loadIdeas();
+  function refreshProject() {
+    bookTitle.value = state.title || '';
+    renderChapters();
+    renderBestiary();
+    renderMap();
+    renderPlaces();
+    renderLore();
+    loadIdeas();
+    syncFormat();
+    renderProjectBtn();
+  }
+
+  // ---------- Projetos: lista, novo, renomear, excluir ----------
+  const projBtn = $('#projBtn');
+  const projDialog = $('#projDialog');
+  const projList = $('#projList');
+  const projNew = $('#projNewName');
+  const projMsg = $('#projMsg');
+
+  function renderProjectBtn() {
+    projBtn.textContent = '📚 ' + currentProject().name;
+    projBtn.title = 'Meus projetos';
+  }
+
+  async function openProject(p) {
+    if (p.data === state) return;
+    await flushIdeas();
+    save();
+    state = p.data;
+    rememberProject(p);
+    refreshProject();
+    renderProjectList();
+  }
+
+  function renderProjectList() {
+    projList.innerHTML = '';
+    const cur = currentProject();
+    WS.projects.forEach((p) => {
+      const li = document.createElement('li');
+      li.className = 'proj-item' + (p === cur ? ' current' : '');
+
+      const info = document.createElement('div');
+      info.className = 'proj-info';
+      const name = document.createElement('input');
+      name.className = 'proj-name';
+      name.value = p.name;
+      name.maxLength = 60;
+      name.title = 'Clique para renomear';
+      name.setAttribute('aria-label', 'Nome do projeto');
+      name.addEventListener('input', () => {
+        p.name = name.value.trim() || 'Sem nome';
+        save();
+        renderProjectBtn();
+      });
+      name.addEventListener('blur', () => {
+        if (!name.value.trim()) name.value = p.name;
+      });
+      name.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') name.blur();
+      });
+      const meta = document.createElement('span');
+      meta.className = 'proj-meta';
+      meta.textContent = projectStats(p.data);
+      info.append(name, meta);
+
+      const acts = document.createElement('div');
+      acts.className = 'proj-acts';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'btn';
+      open.textContent = p === cur ? 'Aberto' : 'Abrir';
+      open.disabled = p === cur;
+      open.addEventListener('click', async () => {
+        await openProject(p);
+        projDialog.close();
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn danger';
+      del.textContent = 'Excluir';
+      del.addEventListener('click', () => deleteProject(p));
+      acts.append(open, del);
+
+      li.append(info, acts);
+      projList.appendChild(li);
+    });
+  }
+
+  async function deleteProject(p) {
+    projMsg.textContent = '';
+    if (WS.projects.length < 2) {
+      projMsg.textContent = 'Você precisa ter pelo menos um projeto. Crie outro antes de excluir este.';
+      return;
+    }
+    const imgs = projectImageIds(p.data).length;
+    const msg = 'Excluir o projeto "' + p.name + '"?\n\n' + projectStats(p.data) + (imgs ? ' · ' + imgs + (imgs === 1 ? ' imagem' : ' imagens') : '') + '\n\nTudo dentro dele (capítulos, bestiário, mapa, lore, ideias) será apagado e isso não pode ser desfeito.';
+    if (!confirm(msg)) return;
+    if (p.data === state) {
+      await openProject(WS.projects.find((x) => x !== p));
+    }
+    await flushIdeas();
+    projectImageIds(p.data).forEach(dropImage);
+    WS.projects = WS.projects.filter((x) => x !== p);
+    save();
+    // apaga também as ideias soltas desse projeto
+    try {
+      const all = await ideasStore.load();
+      const keep = all.filter((it) => ideaOwner(it) !== p.id);
+      if (keep.length !== all.length) await ideasStore.save(keep);
+    } catch (e) {}
+    renderProjectList();
+    renderProjectBtn();
+  }
+
+  $('#projNewForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p = newProject(projNew.value.trim() || 'Novo projeto');
+    WS.projects.push(p);
+    projNew.value = '';
+    projMsg.textContent = '';
+    await openProject(p);
+    projDialog.close();
+    showTab('livro');
+    chapterTitle.focus();
+    chapterTitle.select();
+  });
+
+  projBtn.addEventListener('click', () => {
+    projMsg.textContent = '';
+    renderProjectList();
+    projDialog.showModal();
+  });
+  $('#projClose').addEventListener('click', () => projDialog.close());
+
+  refreshProject();
   renderSuggestions();
-  syncFormat();
 
   let lastTab = 'livro';
   try {
@@ -2874,7 +3080,12 @@ async function boot() {
       saved = JSON.parse(localStorage.getItem(KEY));
     } catch (e) {}
   }
-  state = normalize(saved);
+  WS = normalizeWorkspace(saved);
+  const proj = pickProject();
+  state = proj.data;
+  rememberProject(proj);
   save();
   start();
 }
+
+boot();

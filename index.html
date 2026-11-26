@@ -7,12 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IM+Fell+English:ital@0;1&family=EB+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Crimson+Text:ital,wght@0,400;0,700;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Almendra:ital,wght@0,400;0,700;1,400;1,700&family=MedievalSharp&family=Uncial+Antiqua&family=Metamorphous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261029">
+<link rel="stylesheet" href="style.css?v=20261126">
 </head>
 <body>
 
 <header class="topbar">
-  <button id="authBtn" class="btn ghost auth-btn" type="button">🔒</button>
+  <button id="projBtn" class="btn ghost proj-btn" type="button">📚 Projetos</button>
   <input id="bookTitle" class="book-title" placeholder="Título do seu livro" spellcheck="false">
   <div class="divider"><span>⚜</span></div>
   <nav class="tabs">
@@ -334,24 +334,22 @@
   </div>
 </dialog>
 
-<dialog id="loginDialog">
-  <form id="loginForm" class="dlg-pad">
-    <h3>🔒 Liberar edição</h3>
-    <label class="fld">Código
-      <input id="loginPass" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required>
-    </label>
-    <p id="loginMsg" class="hint"></p>
+<dialog id="projDialog" class="wide">
+  <div class="dlg-pad">
+    <h3>📚 Meus projetos</h3>
+    <ul id="projList" class="proj-list"></ul>
+    <p id="projMsg" class="hint"></p>
+    <form id="projNewForm" class="proj-new">
+      <input id="projNewName" maxlength="60" placeholder="Nome do novo projeto" aria-label="Nome do novo projeto">
+      <button type="submit" class="btn">+ Criar projeto</button>
+    </form>
+    <p class="hint">Cada projeto tem seus próprios capítulos, bestiário, mapa, lore e ideias soltas. Tudo fica salvo neste navegador.</p>
     <div class="dialog-actions">
-      <button type="button" id="loginCancel" class="btn ghost">Cancelar</button>
-      <button type="submit" class="btn">Liberar</button>
+      <button type="button" id="projClose" class="btn">Fechar</button>
     </div>
-  </form>
+  </div>
 </dialog>
 
-<button id="updateBar" class="update-bar" type="button" hidden>✨ O livro foi atualizado. Toque para ver as novidades</button>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=20261029"></script>
-<script src="cloud.js?v=20261029"></script>
+<script src="script.js?v=20261126"></script>
 </body>
 </html>
